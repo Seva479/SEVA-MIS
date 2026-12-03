@@ -1,0 +1,46 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sevamis-postgres
+    environment:
+      POSTGRES_DB: ${SQL_DB_NAME:-sevamis}
+      POSTGRES_USER: ${SQL_ADMIN_USER:-sevamis_admin}
+      POSTGRES_PASSWORD: ${SQL_ADMIN_PASSWORD:-change_me_strong_password}
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./sql/001_schema_rls.sql:/docker-entrypoint-initdb.d/001_schema_rls.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${SQL_ADMIN_USER:-sevamis_admin} -d ${SQL_DB_NAME:-sevamis}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: sevamis-redis
+    ports:
+      - '6379:6379'
+
+  app:
+    build: .
+    container_name: sevamis-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SQL_HOST: postgres
+      SQL_DB_NAME: ${SQL_DB_NAME:-sevamis}
+      SQL_USER: ${SQL_USER:-sevamis_admin}
+      SQL_PASSWORD: ${SQL_PASSWORD:-change_me_strong_password}
+      DRIVE_TOKEN_ENCRYPTION_KEY: ${DRIVE_TOKEN_ENCRYPTION_KEY}
+    ports:
+      - '3000:3000'
+
+volumes:
+  pgdata:

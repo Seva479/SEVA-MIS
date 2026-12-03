@@ -1,0 +1,6 @@
+{
+  "name": "SevaMIS — Multi-Tenant NGO MIS & Drive Backup PWA",
+  "description": "Multi-tenant NGO Management Information System PWA with PostgreSQL isolation, offline-first field collection, analytics dashboards, form builder, and per-tenant Google Drive backup.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
