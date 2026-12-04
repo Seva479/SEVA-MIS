@@ -1,24 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  Award,
   Building2,
   ClipboardList,
   Cloud,
   FileBarChart2,
   FileSpreadsheet,
   FolderKanban,
+  KeyRound,
   LayoutDashboard,
   LayoutGrid,
   LogOut,
   Presentation,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   Sprout,
   Upload,
   Users,
   X,
 } from 'lucide-react';
-import { useAuth } from './hooks/useAuth';
+import { useAuth, type AppRole } from './hooks/useAuth';
 import { apiFetch } from './lib/api';
 import { LoginPage } from './pages/auth/LoginPage';
 import { SuperAdminConsole } from './pages/super-admin/SuperAdminConsole';
@@ -32,10 +35,12 @@ import {
 } from './pages/ngo-admin/DataImportReportsUsers';
 import { DriveSettingsPage } from './pages/ngo-admin/DriveSettingsPage';
 import { FieldUserWorkspace } from './pages/field-user/FieldUserWorkspace';
+import { ImpactModule } from './pages/impact/ImpactModule';
 import { PWAInstallButton } from './components/pwa/PWAInstallButton';
+import { ChangePasswordModal } from './components/auth/ChangePasswordModal';
 
-type SuperTab = 'dashboard' | 'ngos' | 'audit' | 'settings';
-type NgoTab = 'dashboard' | 'projects' | 'forms' | 'import' | 'data' | 'reports' | 'users' | 'drive';
+type SuperTab = 'dashboard' | 'ngos' | 'permissions' | 'audit' | 'settings';
+type NgoTab = 'dashboard' | 'impact' | 'projects' | 'forms' | 'import' | 'data' | 'reports' | 'users' | 'drive';
 
 interface LauncherAppTile<T extends string> {
   id: T;
@@ -44,6 +49,7 @@ interface LauncherAppTile<T extends string> {
   icon: React.ComponentType<{ className?: string }>;
   iconBg: string;
   iconColor: string;
+  requiredAnyPermissions?: string[];
 }
 
 const NGO_APP_TILES: LauncherAppTile<NgoTab>[] = [
@@ -54,6 +60,16 @@ const NGO_APP_TILES: LauncherAppTile<NgoTab>[] = [
     icon: LayoutDashboard,
     iconBg: 'bg-emerald-50 border-emerald-100',
     iconColor: 'text-emerald-700',
+    requiredAnyPermissions: ['view_projects', 'view_reports', 'view_all_submissions'],
+  },
+  {
+    id: 'impact',
+    label: 'Impact & MEL',
+    subtitle: 'B/M/E, OECD & AI reports',
+    icon: Award,
+    iconBg: 'bg-emerald-100/70 border-emerald-200',
+    iconColor: 'text-emerald-800',
+    requiredAnyPermissions: ['manage_impact_mel', 'view_reports'],
   },
   {
     id: 'projects',
@@ -62,14 +78,16 @@ const NGO_APP_TILES: LauncherAppTile<NgoTab>[] = [
     icon: FolderKanban,
     iconBg: 'bg-teal-50 border-teal-100',
     iconColor: 'text-teal-700',
+    requiredAnyPermissions: ['manage_projects', 'view_projects'],
   },
   {
     id: 'forms',
     label: 'Form Builder',
-    subtitle: 'Survey designer',
+    subtitle: 'Manual & Excel forms',
     icon: ClipboardList,
     iconBg: 'bg-sky-50 border-sky-100',
     iconColor: 'text-sky-700',
+    requiredAnyPermissions: ['create_forms', 'assign_forms'],
   },
   {
     id: 'data',
@@ -78,6 +96,7 @@ const NGO_APP_TILES: LauncherAppTile<NgoTab>[] = [
     icon: FileSpreadsheet,
     iconBg: 'bg-amber-50 border-amber-100',
     iconColor: 'text-amber-700',
+    requiredAnyPermissions: ['view_all_submissions', 'verify_submissions'],
   },
   {
     id: 'import',
@@ -86,6 +105,7 @@ const NGO_APP_TILES: LauncherAppTile<NgoTab>[] = [
     icon: Upload,
     iconBg: 'bg-violet-50 border-violet-100',
     iconColor: 'text-violet-700',
+    requiredAnyPermissions: ['import_data'],
   },
   {
     id: 'reports',
@@ -94,14 +114,16 @@ const NGO_APP_TILES: LauncherAppTile<NgoTab>[] = [
     icon: FileBarChart2,
     iconBg: 'bg-rose-50 border-rose-100',
     iconColor: 'text-rose-700',
+    requiredAnyPermissions: ['view_reports', 'generate_reports'],
   },
   {
     id: 'users',
-    label: 'Field Team',
-    subtitle: 'Invite & assign',
+    label: 'Staff & Roles',
+    subtitle: 'Team, RBAC & logins',
     icon: Users,
     iconBg: 'bg-indigo-50 border-indigo-100',
     iconColor: 'text-indigo-700',
+    requiredAnyPermissions: ['manage_staff', 'manage_permissions'],
   },
   {
     id: 'drive',
@@ -110,6 +132,7 @@ const NGO_APP_TILES: LauncherAppTile<NgoTab>[] = [
     icon: Cloud,
     iconBg: 'bg-cyan-50 border-cyan-100',
     iconColor: 'text-cyan-700',
+    requiredAnyPermissions: ['manage_drive'],
   },
 ];
 
@@ -125,15 +148,23 @@ const SUPER_APP_TILES: LauncherAppTile<SuperTab>[] = [
   {
     id: 'ngos',
     label: 'NGO Tenants',
-    subtitle: 'Onboard & quotas',
+    subtitle: 'Accounts & credentials',
     icon: Building2,
     iconBg: 'bg-emerald-50 border-emerald-100',
     iconColor: 'text-emerald-700',
   },
   {
+    id: 'permissions',
+    label: 'Role Matrix',
+    subtitle: 'RBAC permissions',
+    icon: ShieldCheck,
+    iconBg: 'bg-violet-50 border-violet-100',
+    iconColor: 'text-violet-700',
+  },
+  {
     id: 'audit',
-    label: 'Audit Trail',
-    subtitle: 'Security & sync logs',
+    label: 'Audit & Logins',
+    subtitle: 'History & security',
     icon: ShieldAlert,
     iconBg: 'bg-amber-50 border-amber-100',
     iconColor: 'text-amber-700',
@@ -148,19 +179,33 @@ const SUPER_APP_TILES: LauncherAppTile<SuperTab>[] = [
   },
 ];
 
+function isFieldWorkspaceRole(role: AppRole): boolean {
+  return role === 'FIELD_USER' || role === 'DATA_ENUMERATOR';
+}
+
 export default function App() {
-  const { user, authUser, loading, canSwitchRoles, switcherAccounts, signOut, switchAccount } = useAuth();
+  const {
+    user,
+    authUser,
+    authMethod,
+    loading,
+    canSwitchRoles,
+    switcherAccounts,
+    signOut,
+    switchAccount,
+  } = useAuth();
 
   const [superTab, setSuperTab] = useState<SuperTab>('dashboard');
   const [ngoTab, setNgoTab] = useState<NgoTab>('dashboard');
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [donorMode, setDonorMode] = useState(false);
+  const [changePwdOpen, setChangePwdOpen] = useState(false);
 
   const [orgProjects, setOrgProjects] = useState<ProjectItem[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('all');
 
   const refreshOrgProjects = async () => {
-    if (user?.role !== 'NGO_ADMIN') return;
+    if (!user || user.role === 'SUPER_ADMIN' || isFieldWorkspaceRole(user.role)) return;
     try {
       const data = await apiFetch<ProjectItem[]>('/api/projects');
       setOrgProjects(data);
@@ -173,11 +218,11 @@ export default function App() {
     setSelectedProjectId('all');
     setLauncherOpen(false);
     setDonorMode(false);
-    if (user?.role === 'NGO_ADMIN') {
+    if (user?.role === 'SUPER_ADMIN') {
+      setSuperTab('dashboard');
+    } else if (user && !isFieldWorkspaceRole(user.role)) {
       setNgoTab('dashboard');
       void refreshOrgProjects();
-    } else if (user?.role === 'SUPER_ADMIN') {
-      setSuperTab('dashboard');
     }
   }, [user?.id, user?.role]);
 
@@ -188,7 +233,7 @@ export default function App() {
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-700 text-white">
             <Sprout className="h-6 w-6" />
           </div>
-          <div className="text-base font-bold text-slate-900">SevaMIS</div>
+          <div className="text-base font-bold text-slate-900">SEVA MIS</div>
           <div className="text-xs text-slate-500">Loading your workspace...</div>
         </div>
       </div>
@@ -199,7 +244,15 @@ export default function App() {
     return <LoginPage />;
   }
 
-  // Reusable Super Admin Role/Tenant Switcher Control (exclusively visible when verified user is SUPER_ADMIN)
+  // Mandatory first-login initial password change gate for password sessions
+  if (authUser?.mustChangePassword && authMethod !== 'google') {
+    return (
+      <div className="min-h-screen bg-[#F8FAF8]">
+        <ChangePasswordModal open forced />
+      </div>
+    );
+  }
+
   const renderRoleSwitcher = () => {
     if (!canSwitchRoles || switcherAccounts.length === 0) return null;
     return (
@@ -222,9 +275,9 @@ export default function App() {
   };
 
   /* ==========================================================================
-   * 1. FIELD USER — CLEAN MOBILE APP LAUNCHER SHELL
+   * 1. FIELD STAFF — CLEAN MOBILE APP LAUNCHER & ASSIGNED FORMS WORKSPACE
    * ========================================================================== */
-  if (user.role === 'FIELD_USER') {
+  if (isFieldWorkspaceRole(user.role)) {
     return (
       <div className="min-h-screen bg-[#F8FAF8] flex flex-col">
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200/80 bg-white/95 backdrop-blur-md px-4 sm:px-6 h-16">
@@ -234,7 +287,7 @@ export default function App() {
             </div>
             <div className="min-w-0">
               <div className="text-sm font-bold text-slate-900 whitespace-nowrap leading-tight">
-                SevaMIS Field
+                SEVA MIS Field
               </div>
               <div className="text-[11px] text-slate-500 truncate">
                 {user.organizationName}
@@ -245,6 +298,15 @@ export default function App() {
           <div className="flex items-center gap-2 shrink-0">
             {renderRoleSwitcher()}
             <PWAInstallButton />
+            <button
+              type="button"
+              onClick={() => setChangePwdOpen(true)}
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              title="Change password"
+              aria-label="Change password"
+            >
+              <KeyRound className="h-4 w-4" />
+            </button>
             <button
               type="button"
               onClick={() => void signOut()}
@@ -260,6 +322,8 @@ export default function App() {
         <main className="flex-1 px-4 sm:px-6 py-5 sm:py-6">
           <FieldUserWorkspace user={user} />
         </main>
+
+        <ChangePasswordModal open={changePwdOpen} onClose={() => setChangePwdOpen(false)} />
       </div>
     );
   }
@@ -286,7 +350,7 @@ export default function App() {
                 <Sprout className="h-5 w-5" />
               </div>
               <div className="hidden sm:block">
-                <div className="text-sm font-bold text-slate-900 leading-tight">SevaMIS</div>
+                <div className="text-sm font-bold text-slate-900 leading-tight">SEVA MIS</div>
                 <div className="text-[11px] text-slate-500">Super Admin Platform</div>
               </div>
             </button>
@@ -317,9 +381,18 @@ export default function App() {
             </button>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {renderRoleSwitcher()}
             <PWAInstallButton />
+            <button
+              type="button"
+              onClick={() => setChangePwdOpen(true)}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              title="Change password"
+              aria-label="Change password"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+            </button>
             <button
               type="button"
               onClick={() => void signOut()}
@@ -332,13 +405,9 @@ export default function App() {
           </div>
         </header>
 
-        {/* Quick App Launcher Drawer */}
         {launcherOpen && (
           <div className="fixed inset-0 z-40 bg-slate-950/30 backdrop-blur-[2px]" onClick={() => setLauncherOpen(false)}>
-            <div
-              className="mx-auto mt-20 max-w-2xl px-4"
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className="mx-auto mt-20 max-w-2xl px-4" onClick={(e) => e.stopPropagation()}>
               <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl">
                 <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                   <div>
@@ -354,7 +423,7 @@ export default function App() {
                     <X className="h-4 w-4" />
                   </button>
                 </div>
-                <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-3.5">
                   {SUPER_APP_TILES.map((tile) => {
                     const Icon = tile.icon;
                     const active = superTab === tile.id;
@@ -389,7 +458,6 @@ export default function App() {
         )}
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
-          {/* Home App Launcher Grid on Super Admin Dashboard */}
           {superTab === 'dashboard' && (
             <section aria-label="Platform navigation launcher" className="space-y-3">
               <div className="flex items-center justify-between">
@@ -398,7 +466,7 @@ export default function App() {
                 </h2>
                 <span className="text-xs text-slate-500">{user.email}</span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
                 {SUPER_APP_TILES.map((tile) => {
                   const Icon = tile.icon;
                   const active = superTab === tile.id;
@@ -445,19 +513,30 @@ export default function App() {
 
           <SuperAdminConsole activeTab={superTab} />
         </main>
+
+        <ChangePasswordModal open={changePwdOpen} onClose={() => setChangePwdOpen(false)} />
       </div>
     );
   }
 
   /* ==========================================================================
-   * 3. NGO ADMIN — DONOR-FRIENDLY DASHBOARD + ICON-BASED APP LAUNCHER
+   * 3. NGO ADMIN & STAFF ROLES — RBAC-FILTERED DONOR DASHBOARD + APP LAUNCHER
    * ========================================================================== */
-  const activeNgoTile = NGO_APP_TILES.find((t) => t.id === ngoTab);
-  const moduleLauncherTiles = NGO_APP_TILES.filter((t) => t.id !== 'dashboard');
+  const userPerms = user.permissions || [];
+  const allowedNgoTiles = NGO_APP_TILES.filter((tile) => {
+    if (user.role === 'NGO_ADMIN') return true;
+    if (!tile.requiredAnyPermissions || tile.requiredAnyPermissions.length === 0) return true;
+    return tile.requiredAnyPermissions.some((p) => userPerms.includes(p));
+  });
+
+  const safeActiveTab = allowedNgoTiles.some((t) => t.id === ngoTab)
+    ? ngoTab
+    : (allowedNgoTiles[0]?.id || 'dashboard');
+  const activeNgoTile = allowedNgoTiles.find((t) => t.id === safeActiveTab);
+  const moduleLauncherTiles = allowedNgoTiles.filter((t) => t.id !== 'dashboard');
 
   return (
     <div className="min-h-screen bg-[#F8FAF8] flex flex-col">
-      {/* Airy, uncluttered top header */}
       <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white/95 backdrop-blur-md px-4 sm:px-8 py-2.5 min-h-16 no-print">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <button
@@ -472,14 +551,14 @@ export default function App() {
               <Sprout className="h-5 w-5" />
             </div>
             <div className="hidden sm:block min-w-0">
-              <div className="text-sm font-bold text-slate-900 leading-tight">SevaMIS</div>
+              <div className="text-sm font-bold text-slate-900 leading-tight">SEVA MIS</div>
               <div className="text-[11px] text-slate-500 max-w-[180px] truncate">
-                {user.organizationName || 'NGO Workspace'}
+                {user.organizationName || 'NGO Workspace'} · {user.role.replace(/_/g, ' ')}
               </div>
             </div>
           </button>
 
-          {ngoTab !== 'dashboard' && (
+          {safeActiveTab !== 'dashboard' && (
             <button
               type="button"
               onClick={() => setNgoTab('dashboard')}
@@ -527,7 +606,7 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {ngoTab === 'dashboard' && (
+          {safeActiveTab === 'dashboard' && (
             <button
               type="button"
               onClick={() => {
@@ -549,6 +628,17 @@ export default function App() {
           {!donorMode && (
             <button
               type="button"
+              onClick={() => setChangePwdOpen(true)}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              title="Change password"
+              aria-label="Change password"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {!donorMode && (
+            <button
+              type="button"
               onClick={() => void signOut()}
               className="flex h-9 w-9 sm:w-auto sm:px-3 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
               title="Sign out"
@@ -561,16 +651,12 @@ export default function App() {
         </div>
       </header>
 
-      {/* Instant Icon-Based App Launcher Modal/Overlay (accessible from any screen) */}
       {launcherOpen && (
         <div
           className="fixed inset-0 z-40 bg-slate-950/30 backdrop-blur-[2px] no-print"
           onClick={() => setLauncherOpen(false)}
         >
-          <div
-            className="mx-auto mt-20 max-w-3xl px-4"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="mx-auto mt-20 max-w-3xl px-4" onClick={(e) => e.stopPropagation()}>
             <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xl">
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div>
@@ -578,7 +664,7 @@ export default function App() {
                     {user.organizationName || 'NGO Workspace'} Apps
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Tap any icon to open a module
+                    Showing modules authorized for your role ({user.role.replace(/_/g, ' ')})
                   </p>
                 </div>
                 <button
@@ -592,9 +678,9 @@ export default function App() {
               </div>
 
               <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-                {NGO_APP_TILES.map((tile) => {
+                {allowedNgoTiles.map((tile) => {
                   const Icon = tile.icon;
-                  const active = ngoTab === tile.id;
+                  const active = safeActiveTab === tile.id;
                   return (
                     <button
                       key={tile.id}
@@ -625,68 +711,69 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Content */}
       <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-7xl w-full mx-auto space-y-8">
-        {ngoTab === 'dashboard' && (
-          <>
-            <NgoDashboard
-              selectedProjectId={selectedProjectId}
-              projects={orgProjects}
-              onSelectProject={setSelectedProjectId}
-              donorMode={donorMode}
-              onToggleDonorMode={() => setDonorMode((v) => !v)}
-              onNavigate={(t) => setNgoTab(t as NgoTab)}
-              launcherSlot={
-                !donorMode ? (
-                  <section
-                    aria-label="Workspace App Launcher"
-                    className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 no-print"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                      <div>
-                        <h2 className="text-base font-bold text-slate-900">Workspace Launcher</h2>
-                        <p className="text-xs text-slate-500">
-                          One-tap access to projects, field forms, Excel imports, donor reports, team, and Google Drive
-                        </p>
-                      </div>
-                      <span className="text-xs font-medium text-slate-400">
-                        {moduleLauncherTiles.length} apps available
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3">
-                      {moduleLauncherTiles.map((tile) => {
-                        const Icon = tile.icon;
-                        return (
-                          <button
-                            key={tile.id}
-                            type="button"
-                            onClick={() => setNgoTab(tile.id)}
-                            className="group flex flex-col items-center justify-center text-center rounded-2xl border border-slate-200/80 bg-[#FAFBF9] hover:bg-white hover:border-emerald-400 hover:shadow-xs px-3 py-4 min-h-[112px] transition active:scale-[0.98]"
-                          >
-                            <div
-                              className={`flex h-12 w-12 items-center justify-center rounded-2xl border transition group-hover:scale-105 ${tile.iconBg} ${tile.iconColor}`}
-                            >
-                              <Icon className="h-6 w-6" />
-                            </div>
-                            <span className="mt-2.5 text-xs font-semibold text-slate-900 leading-tight">
-                              {tile.label}
-                            </span>
-                            <span className="mt-0.5 text-[11px] text-slate-500 leading-tight">
-                              {tile.subtitle}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
-                ) : null
+        {safeActiveTab === 'dashboard' && (
+          <NgoDashboard
+            selectedProjectId={selectedProjectId}
+            projects={orgProjects}
+            onSelectProject={setSelectedProjectId}
+            donorMode={donorMode}
+            onToggleDonorMode={() => setDonorMode((v) => !v)}
+            onNavigate={(t) => {
+              if (allowedNgoTiles.some((tile) => tile.id === t)) {
+                setNgoTab(t as NgoTab);
               }
-            />
-          </>
+            }}
+            launcherSlot={
+              !donorMode && moduleLauncherTiles.length > 0 ? (
+                <section
+                  aria-label="Workspace App Launcher"
+                  className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 no-print"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                      <h2 className="text-base font-bold text-slate-900">Workspace Launcher</h2>
+                      <p className="text-xs text-slate-500">
+                        One-tap access to your authorized SEVA MIS modules
+                      </p>
+                    </div>
+                    <span className="text-xs font-medium text-slate-400">
+                      {moduleLauncherTiles.length} apps available
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+                    {moduleLauncherTiles.map((tile) => {
+                      const Icon = tile.icon;
+                      return (
+                        <button
+                          key={tile.id}
+                          type="button"
+                          onClick={() => setNgoTab(tile.id)}
+                          className="group flex flex-col items-center justify-center text-center rounded-2xl border border-slate-200/80 bg-[#FAFBF9] hover:bg-white hover:border-emerald-400 hover:shadow-xs px-3 py-4 min-h-[112px] transition active:scale-[0.98]"
+                        >
+                          <div
+                            className={`flex h-12 w-12 items-center justify-center rounded-2xl border transition group-hover:scale-105 ${tile.iconBg} ${tile.iconColor}`}
+                          >
+                            <Icon className="h-6 w-6" />
+                          </div>
+                          <span className="mt-2.5 text-xs font-semibold text-slate-900 leading-tight">
+                            {tile.label}
+                          </span>
+                          <span className="mt-0.5 text-[11px] text-slate-500 leading-tight">
+                            {tile.subtitle}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : null
+            }
+          />
         )}
 
-        {ngoTab !== 'dashboard' && (
+        {safeActiveTab !== 'dashboard' && (
           <div className="space-y-5">
             {activeNgoTile && (
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -714,20 +801,23 @@ export default function App() {
               </div>
             )}
 
-            {ngoTab === 'projects' && <ProjectsView onProjectsChanged={() => void refreshOrgProjects()} />}
-            {ngoTab === 'forms' && (
+            {safeActiveTab === 'impact' && <ImpactModule selectedProjectId={selectedProjectId} />}
+            {safeActiveTab === 'projects' && <ProjectsView onProjectsChanged={() => void refreshOrgProjects()} />}
+            {safeActiveTab === 'forms' && (
               <FormBuilderView selectedProjectId={selectedProjectId} projects={orgProjects} />
             )}
-            {ngoTab === 'import' && <ImportWizardView projects={orgProjects} />}
-            {ngoTab === 'data' && <DataTableView selectedProjectId={selectedProjectId} />}
-            {ngoTab === 'reports' && (
+            {safeActiveTab === 'import' && <ImportWizardView projects={orgProjects} />}
+            {safeActiveTab === 'data' && <DataTableView selectedProjectId={selectedProjectId} />}
+            {safeActiveTab === 'reports' && (
               <ReportsView selectedProjectId={selectedProjectId} projects={orgProjects} />
             )}
-            {ngoTab === 'users' && <UsersView projects={orgProjects} />}
-            {ngoTab === 'drive' && <DriveSettingsPage />}
+            {safeActiveTab === 'users' && <UsersView projects={orgProjects} />}
+            {safeActiveTab === 'drive' && <DriveSettingsPage />}
           </div>
         )}
       </main>
+
+      <ChangePasswordModal open={changePwdOpen} onClose={() => setChangePwdOpen(false)} />
     </div>
   );
 }

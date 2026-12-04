@@ -33,7 +33,7 @@ export const PWAInstallButton: React.FC<{ variant?: 'light' | 'dark' }> = ({ var
         {showIOSGuide && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
             <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
-              <h3 className="text-base font-semibold text-slate-900">Install SevaMIS on iOS</h3>
+              <h3 className="text-base font-semibold text-slate-900">Install SEVA MIS on iOS</h3>
               <p className="mt-2 text-sm text-slate-600 leading-relaxed">
                 1. Tap the <strong>Share</strong> icon in the Safari toolbar.
                 <br />

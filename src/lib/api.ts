@@ -1,6 +1,8 @@
 import { getCachedGoogleAccessToken, getFirebaseIdToken } from './firebase';
 
 let activeActAsUserId: string | null = null;
+// Custom password-session token is stored strictly in JS memory (never localStorage/sessionStorage)
+let activeCustomSessionToken: string | null = null;
 
 export function setActAsUserId(userId: string | null) {
   activeActAsUserId = userId;
@@ -10,15 +12,23 @@ export function getActAsUserId(): string | null {
   return activeActAsUserId;
 }
 
+export function setCustomSessionToken(token: string | null) {
+  activeCustomSessionToken = token;
+}
+
+export function getCustomSessionToken(): string | null {
+  return activeCustomSessionToken;
+}
+
 export async function apiFetch<T = unknown>(
   url: string,
   options: RequestInit & { googleAccessTokenOverride?: string } = {}
 ): Promise<T> {
-  const idToken = await getFirebaseIdToken();
+  const bearerToken = activeCustomSessionToken || (await getFirebaseIdToken());
   const headers = new Headers(options.headers || {});
 
-  if (idToken) {
-    headers.set('Authorization', `Bearer ${idToken}`);
+  if (bearerToken) {
+    headers.set('Authorization', `Bearer ${bearerToken}`);
   }
   const driveToken = options.googleAccessTokenOverride || getCachedGoogleAccessToken();
   if (driveToken) {

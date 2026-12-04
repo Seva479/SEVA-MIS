@@ -523,7 +523,7 @@ export const DriveSettingsPage: React.FC = () => {
         danger
         loading={disconnecting}
         title="Disconnect Google Drive?"
-        description="This revokes SevaMIS's access token and pauses automatic backups for your organization. All folders and files already uploaded to your Google Drive will remain intact."
+        description="This revokes SEVA MIS's access token and pauses automatic backups for your organization. All folders and files already uploaded to your Google Drive will remain intact."
         confirmLabel="Disconnect Drive"
         onConfirm={() => void handleDisconnect()}
         onCancel={() => setShowDisconnectConfirm(false)}

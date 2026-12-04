@@ -872,3 +872,88 @@ export async function retryDriveQueueItem(params: {
     return failed;
   }
 }
+
+/**
+ * Uploads a generated Impact Report (.xlsx or .docx) into /NGO MIS - <Org>/Reports/
+ */
+export async function uploadReportBufferToDrive(params: {
+  organizationId: string;
+  userId: string;
+  projectId?: string | null;
+  reportRunId: string;
+  fileName: string;
+  mimeType: string;
+  buffer: Buffer;
+  liveAccessToken?: string;
+  ip?: string | null;
+}): Promise<{ driveFileId: string; webViewLink?: string }> {
+  const tokenCtx = await resolveDriveAccessToken(params.organizationId, params.liveAccessToken);
+  if (!tokenCtx) {
+    throw new Error('Google Drive is not connected for this NGO. Connect Google Drive first.');
+  }
+
+  const reportsFolderRows = await db
+    .select()
+    .from(driveFolders)
+    .where(and(eq(driveFolders.organizationId, params.organizationId), eq(driveFolders.folderType, 'reports')))
+    .limit(1);
+
+  const targetFolderId = reportsFolderRows[0]?.driveFolderId || tokenCtx.connection.rootFolderId;
+  if (!targetFolderId) {
+    throw new Error('Google Drive Reports folder is not provisioned yet. Reconnect Drive.');
+  }
+
+  const [queued] = await db
+    .insert(driveSyncQueue)
+    .values({
+      organizationId: params.organizationId,
+      projectId: params.projectId ?? null,
+      entityType: 'report',
+      entityId: params.reportRunId,
+      fileName: params.fileName,
+      fileMime: params.mimeType,
+      targetFolderId,
+      status: 'uploading',
+      attempts: 1,
+    })
+    .returning();
+
+  try {
+    const uploaded = await uploadBufferToDrive(tokenCtx.accessToken, {
+      fileName: params.fileName,
+      mimeType: params.mimeType,
+      parentFolderId: targetFolderId,
+      buffer: params.buffer,
+    });
+
+    await db
+      .update(driveSyncQueue)
+      .set({ status: 'uploaded', driveFileId: uploaded.id, errorMessage: null, updatedAt: new Date() })
+      .where(eq(driveSyncQueue.id, queued.id));
+
+    await db
+      .update(driveConnections)
+      .set({ lastSyncAt: new Date(), updatedAt: new Date() })
+      .where(eq(driveConnections.id, tokenCtx.connection.id));
+
+    await logAudit({
+      organizationId: params.organizationId,
+      userId: params.userId,
+      action: 'impact.report.drive_backup',
+      entity: 'impact_report_run',
+      entityId: params.reportRunId,
+      ip: params.ip,
+      meta: { fileName: params.fileName, driveFileId: uploaded.id },
+    });
+
+    return { driveFileId: uploaded.id, webViewLink: uploaded.webViewLink };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Drive upload failed';
+    await db
+      .update(driveSyncQueue)
+      .set({ status: 'failed', errorMessage: msg, updatedAt: new Date() })
+      .where(eq(driveSyncQueue.id, queued.id));
+    throw err;
+  }
+}
+

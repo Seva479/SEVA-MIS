@@ -11,6 +11,16 @@ export interface CachedProject {
   cachedAt: string;
 }
 
+export interface CachedFormAssignment {
+  submissionDeadline: string | null;
+  availableFrom: string | null;
+  availableUntil: string | null;
+  maxSubmissions: number | null;
+  district: string | null;
+  taluka: string | null;
+  village: string | null;
+}
+
 export interface CachedForm {
   id: string;
   organizationId: string;
@@ -21,6 +31,7 @@ export interface CachedForm {
   version: number;
   status: string;
   schemaJson: FormSchemaJson;
+  activeAssignment?: CachedFormAssignment | null;
   cachedAt: string;
 }
 
@@ -96,6 +107,7 @@ export async function cacheProjectsAndForms(
     version: number;
     status: string;
     schemaJson: FormSchemaJson;
+    activeAssignment?: CachedFormAssignment | null;
   }>
 ): Promise<void> {
   const now = new Date().toISOString();
@@ -122,6 +134,7 @@ export async function cacheProjectsAndForms(
         version: f.version,
         status: f.status,
         schemaJson: f.schemaJson,
+        activeAssignment: f.activeAssignment ?? null,
         cachedAt: now,
       });
     }

@@ -15,8 +15,8 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: '/',
-          name: 'SevaMIS — Multi-Tenant NGO Management System',
-          short_name: 'SevaMIS',
+          name: 'SEVA MIS — Multi-Tenant NGO Management System',
+          short_name: 'SEVA MIS',
           description: 'Offline-first multi-tenant NGO MIS with field data collection and per-tenant Google Drive backup.',
           theme_color: '#0F766E',
           background_color: '#F8FAFC',
