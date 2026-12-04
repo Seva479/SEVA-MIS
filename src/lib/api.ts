@@ -47,7 +47,10 @@ export async function apiFetch<T = unknown>(
   });
 
   if (!response.ok) {
-    let errMsg = `Request failed (${response.status})`;
+    let errMsg =
+      response.status === 405
+        ? 'API server is not active on this URL (HTTP 405). Please open SEVA MIS on the active app server URL or redeploy the backend.'
+        : `Request failed (${response.status})`;
     try {
       const parsed = await response.json();
       if (parsed?.error) errMsg = parsed.error;

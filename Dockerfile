@@ -15,4 +15,4 @@ COPY --from=builder /app/server.ts ./server.ts
 COPY --from=builder /app/src ./src
 COPY --from=builder /app/firebase-applet-config.json ./firebase-applet-config.json
 EXPOSE 3000
-CMD ["npx", "tsx", "server.ts"]
+CMD ["node", "server.ts"]

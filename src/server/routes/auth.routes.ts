@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import { loginAuditLogs, organizations, userSessions, users } from '../../db/schema.ts';
 import {
@@ -87,11 +87,19 @@ router.post('/login', rateLimitAuth(25, 60_000), async (req, res) => {
       userRow = rows[0];
     } else {
       const emailOrUser = rawIdentifier.toLowerCase();
-      const byEmail = await db.select().from(users).where(eq(users.email, emailOrUser)).limit(1);
+      const byEmail = await db
+        .select()
+        .from(users)
+        .where(sql`lower(${users.email}) = ${emailOrUser}`)
+        .limit(1);
       if (byEmail[0]) {
         userRow = byEmail[0];
       } else {
-        const byUsername = await db.select().from(users).where(eq(users.username, emailOrUser)).limit(1);
+        const byUsername = await db
+          .select()
+          .from(users)
+          .where(sql`lower(${users.username}) = ${emailOrUser}`)
+          .limit(1);
         userRow = byUsername[0];
       }
     }

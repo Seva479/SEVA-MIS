@@ -99,6 +99,11 @@ async function startServer() {
   app.use('/api/impact', requireAuth, impactRoutes);
   app.use('/api', requireAuth, workspaceRoutes);
 
+  // Never let unmatched /api/* requests fall through to static hosting or SPA HTML
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
   // Vite dev middleware or production static assets
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
