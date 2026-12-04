@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import { AuthProvider } from './hooks/useAuth.tsx';
+import { ErrorBoundary } from './components/ui/ErrorBoundary.tsx';
 import './index.css';
 
 // Register Workbox PWA Service Worker for offline asset & form shell caching
@@ -13,7 +14,9 @@ registerSW({
 });
 
 createRoot(document.getElementById('root')!).render(
-  <AuthProvider>
-    <App />
-  </AuthProvider>
+  <ErrorBoundary>
+    <AuthProvider>
+      <App />
+    </AuthProvider>
+  </ErrorBoundary>
 );

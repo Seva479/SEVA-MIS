@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "AdminRegistry": {
+      "title": "Admin Registry Entry",
+      "description": "Trusted server-managed administrator flag for Firestore RBAC checks.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication UID of the administrator."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["SUPER_ADMIN", "NGO_ADMIN"],
+          "description": "Trusted platform or organization admin role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin entry was created."
+        }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
+    "UserPreference": {
+      "title": "User Workspace Preferences",
+      "description": "Owner-private UI and offline sync preferences synced in real time via Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "mr", "hi"],
+          "description": "Preferred interface language code."
+        },
+        "defaultProjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Last selected project scope filter or 'all'."
+        },
+        "autoSyncOnWifi": {
+          "type": "boolean",
+          "description": "Whether offline field entries auto-sync when online."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when preferences document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last preference update."
+        }
+      },
+      "required": ["userId", "preferredLanguage", "defaultProjectId", "autoSyncOnWifi", "createdAt", "updatedAt"]
+    },
+    "ActivityNotification": {
+      "title": "Real-Time Activity Notification",
+      "description": "User-scoped operational alert for form assignments, sync events, or review notes.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Recipient Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Short notification headline."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Brief operational alert message."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["unread", "read", "archived"],
+          "description": "Lifecycle status of the notification ('archived' is terminal for non-admins)."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Bounded category tags (max 5 tags, each <= 32 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when notification was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": ["userId", "title", "message", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRegistry" },
+      "description": "Trusted admin lookup table. Client writes strictly forbidden; readable only by owner or bootstrapped admin."
+    },
+    "/userPreferences/{userId}": {
+      "schema": { "$ref": "#/entities/UserPreference" },
+      "description": "Private per-user workspace settings isolated strictly to owner or verified admin."
+    },
+    "/activityNotifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/ActivityNotification" },
+      "description": "User-scoped real-time notifications with owner-only query enforcement and terminal archive state."
+    }
+  }
+}
